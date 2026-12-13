@@ -1616,7 +1616,8 @@
     if (!file) return;
     const reader = new FileReader();
     reader.onload = function(e) {
-      const lines = e.target.result.split(/?
+      const lines = e.target.result.split(/
+?
 /).filter(l => l.trim());
       let added = 0;
       for (let i = 1; i < lines.length; i++) {
@@ -1665,7 +1666,8 @@
     if (!file) return;
     const reader = new FileReader();
     reader.onload = function(e) {
-      const lines = e.target.result.split(/?
+      const lines = e.target.result.split(/
+?
 /).filter(l => l.trim());
       let added = 0;
       for (let i = 1; i < lines.length; i++) {
