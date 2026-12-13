@@ -1,0 +1,1737 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAP PM/MM - Control de Mantenimiento, Flota en Renta e Inventarios</title>
+  <style>
+    :root {
+      --sap-header: #1d2d3e;
+      --sap-blue: #0a6ed1;
+      --sap-blue-hover: #0854a0;
+      --sap-bg: #f3f4f6;
+      --sap-card: #ffffff;
+      --sap-border: #d9d9d9;
+      --sap-text: #1d2d3e;
+      --sap-muted: #556b82;
+      --danger: #bb0000;
+      --danger-bg: #ffebeb;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --ok: #107e3e;
+      --ok-bg: #e5f5ec;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { background: var(--sap-bg); color: var(--sap-text); font-size: 13px; }
+    
+    /* Login */
+    #login-screen {
+      display: flex; align-items: center; justify-content: center; min-height: 100vh;
+      background: linear-gradient(135deg, #1d2d3e 0%, #0a6ed1 100%);
+      padding: 20px;
+    }
+    .login-box {
+      background: #fff; width: 100%; max-width: 400px; border-radius: 8px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.3); overflow: hidden;
+    }
+    .login-header { background: var(--sap-header); color: #fff; padding: 22px; text-align: center; }
+    .login-header h2 { font-size: 18px; letter-spacing: 0.5px; }
+    .login-header p { font-size: 12px; color: #b0c4de; margin-top: 4px; }
+    .login-body { padding: 24px; }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 12px; color: var(--sap-muted); }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--sap-border); border-radius: 4px; font-size: 13px;
+    }
+    .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--sap-blue); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 14px; border: none; border-radius: 4px; cursor: pointer;
+      font-weight: 600; font-size: 12px; transition: 0.15s;
+    }
+    .btn-primary { background: var(--sap-blue); color: #fff; }
+    .btn-primary:hover { background: var(--sap-blue-hover); }
+    .btn-secondary { background: #e5e7eb; color: #1f2937; }
+    .btn-secondary:hover { background: #d1d5db; }
+    .btn-success { background: var(--ok); color: #fff; }
+    .btn-success:hover { background: #0c6130; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover { background: #900000; }
+    .btn-warn { background: #d97706; color: #fff; }
+    .btn-sm { padding: 4px 8px; font-size: 11px; }
+    .btn-block { width: 100%; padding: 10px; font-size: 14px; }
+
+    /* Shell */
+    #app-shell { display: none; min-height: 100vh; flex-direction: column; }
+    .topbar {
+      background: var(--sap-header); color: #fff; height: 48px; padding: 0 18px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 3px solid var(--sap-blue);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 14px; }
+    .sap-badge { background: var(--sap-blue); padding: 3px 8px; border-radius: 3px; font-weight: 700; font-size: 11px; }
+    .tcode-bar {
+      background: #2c3e50; border: 1px solid #4a627a; color: #fff; padding: 4px 10px;
+      border-radius: 3px; font-size: 12px; width: 170px;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 12px; font-size: 12px; }
+    .layout { display: flex; flex: 1; }
+    .sidebar {
+      width: 235px; background: #fff; border-right: 1px solid var(--sap-border);
+      display: flex; flex-direction: column; padding: 12px 0;
+    }
+    .nav-section { font-size: 10px; font-weight: 700; color: var(--sap-muted); padding: 10px 16px 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .nav-item {
+      padding: 9px 16px; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+      color: var(--sap-text); border-left: 3px solid transparent; font-weight: 500;
+    }
+    .nav-item:hover { background: #f0f4f8; }
+    .nav-item.active { background: #e8f2fc; color: var(--sap-blue); border-left-color: var(--sap-blue); font-weight: 700; }
+    .badge-count { background: var(--danger); color: #fff; font-size: 10px; padding: 1px 6px; border-radius: 10px; font-weight: 700; }
+    .badge-warn { background: #d97706; color: #fff; }
+    .main-content { flex: 1; padding: 18px; overflow-x: auto; }
+
+    /* Cards & KPIs */
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+    .page-title h1 { font-size: 18px; color: var(--sap-header); }
+    .page-title span { font-size: 12px; color: var(--sap-muted); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi-card {
+      background: #fff; border: 1px solid var(--sap-border); border-radius: 6px; padding: 14px;
+      border-top: 3px solid var(--sap-blue);
+    }
+    .kpi-card.danger { border-top-color: var(--danger); }
+    .kpi-card.warn { border-top-color: #d97706; }
+    .kpi-card.ok { border-top-color: var(--ok); }
+    .kpi-label { font-size: 11px; color: var(--sap-muted); font-weight: 600; text-transform: uppercase; }
+    .kpi-val { font-size: 24px; font-weight: 700; margin: 4px 0; }
+    .kpi-sub { font-size: 11px; color: var(--sap-muted); }
+
+    .card { background: #fff; border: 1px solid var(--sap-border); border-radius: 6px; margin-bottom: 16px; overflow: hidden; }
+    .card-header {
+      background: #f8fafc; padding: 10px 14px; border-bottom: 1px solid var(--sap-border);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+    .card-header h3 { font-size: 14px; color: var(--sap-header); }
+    .card-body { padding: 14px; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { background: #f1f5f9; text-align: left; padding: 8px 10px; border-bottom: 2px solid var(--sap-border); color: var(--sap-muted); font-weight: 700; white-space: nowrap; }
+    td { padding: 8px 10px; border-bottom: 1px solid #ececec; vertical-align: middle; }
+    tr:hover td { background: #f9fbfd; }
+
+    /* Pills */
+    .pill { padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; display: inline-block; white-space: nowrap; }
+    .pill-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid #f5c2c2; }
+    .pill-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid #fde68a; }
+    .pill-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #bbf7d0; }
+    .pill-info { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+
+    /* Logistics Alert Box */
+    .route-box {
+      border: 1px solid #93c5fd; background: #eff6ff; border-radius: 6px; padding: 12px; margin-bottom: 12px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      align-items: center; justify-content: center; z-index: 1000; padding: 16px;
+    }
+    .modal {
+      background: #fff; border-radius: 6px; width: 100%; max-width: 640px; max-height: 90vh;
+      overflow-y: auto; box-shadow: 0 15px 35px rgba(0,0,0,0.3);
+    }
+    .modal-header { background: var(--sap-header); color: #fff; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+    .modal-body { padding: 16px; }
+    .modal-footer { padding: 12px 16px; background: #f8fafc; border-top: 1px solid var(--sap-border); display: flex; justify-content: flex-end; gap: 8px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .plan-row { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; background: #f8fafc; padding: 8px; border-radius: 4px; border: 1px solid #e2e8f0; }
+
+    /* Weekly Board */
+    .week-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; }
+    .day-col { background: #f8fafc; border: 1px solid var(--sap-border); border-radius: 5px; min-height: 220px; display: flex; flex-direction: column; }
+    .day-header { background: #e2e8f0; padding: 7px 10px; font-weight: 700; font-size: 12px; text-align: center; border-bottom: 1px solid var(--sap-border); }
+    .day-body { padding: 8px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .sched-card { background: #fff; border: 1px solid #cbd5e1; border-left: 3px solid var(--sap-blue); border-radius: 4px; padding: 8px; font-size: 11px; }
+
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .search-input { padding: 6px 10px; border: 1px solid var(--sap-border); border-radius: 4px; font-size: 12px; min-width: 210px; }
+    .empty-state { text-align: center; padding: 36px 16px; color: var(--sap-muted); }
+    .empty-state h4 { color: var(--sap-header); margin-bottom: 6px; font-size: 15px; }
+  </style>
+</head>
+<body>
+
+  <!-- PANTALLA DE LOGIN -->
+  <div id="login-screen">
+    <div class="login-box">
+      <div class="login-header">
+        <h2>SAP PM / MM — FLOTA & RENTA</h2>
+        <p>Control de Mantenimiento, Horómetros, Rutas e Inventario</p>
+      </div>
+      <div class="login-body">
+        <div id="login-error" style="display:none; background:#ffebeb; color:#bb0000; padding:8px; border-radius:4px; margin-bottom:12px; font-size:12px; font-weight:600;"></div>
+        <div class="form-group">
+          <label>Usuario (SU01)</label>
+          <input type="text" id="login-user" placeholder="Ej. admin" value="admin" />
+        </div>
+        <div class="form-group">
+          <label>Contraseña</label>
+          <input type="password" id="login-pass" placeholder="••••••••" value="admin123" />
+        </div>
+        <button class="btn btn-primary btn-block" onclick="doLogin()">Iniciar Sesión</button>
+        <div style="margin-top:14px; font-size:11px; color:#556b82; background:#f8fafc; padding:10px; border-radius:4px; border:1px solid #e2e8f0;">
+          <strong>Acceso Inicial Administrador:</strong><br/>
+          Usuario: <code>admin</code> | Contraseña: <code>admin123</code><br/>
+          <em>(Dentro del sistema puedes cambiar contraseñas y crear usuarios para tus mecánicos y almacenistas).</em>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- APLICACIÓN PRINCIPAL -->
+  <div id="app-shell">
+    <div class="topbar">
+      <div class="topbar-left">
+        <span class="sap-badge">SAP PM/MM</span>
+        <strong>Gestión de Flota en Renta & Almacén</strong>
+        <input type="text" class="tcode-bar" id="tcode-input" placeholder="Transacción (ej. IP10, CM25)..." onkeydown="handleTCode(event)" />
+      </div>
+      <div class="topbar-right">
+        <span id="current-user-label"></span>
+        <button class="btn btn-secondary btn-sm" onclick="exportFullBackup()">💾 Respaldar Todo</button>
+        <button class="btn btn-danger btn-sm" onclick="logout()">Salir</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="sidebar">
+        <div class="nav-section">Planeación & Alertas</div>
+        <div class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
+          <span>📊 Tablero & Alertas (IP10)</span>
+          <span class="badge-count" id="nav-alert-count">0</span>
+        </div>
+        <div class="nav-item" data-view="schedule" onclick="switchView('schedule')">
+          <span>🚚 Rutas & Semana (CM25)</span>
+          <span class="badge-count badge-warn" id="nav-route-count">0</span>
+        </div>
+
+        <div class="nav-section">Mantenimiento (PM)</div>
+        <div class="nav-item" data-view="fleet" onclick="switchView('fleet')">
+          <span>🚜 Flota & Ubicación (IE01)</span>
+        </div>
+        <div class="nav-item" data-view="orders" onclick="switchView('orders')">
+          <span>🔧 Órdenes Trabajo (IW38)</span>
+        </div>
+
+        <div class="nav-section">Inventario & Consumibles (MM)</div>
+        <div class="nav-item" data-view="inventory" onclick="switchView('inventory')">
+          <span>📦 Refacciones (MM60)</span>
+          <span class="badge-count" id="nav-stock-count">0</span>
+        </div>
+        <div class="nav-item" data-view="consumables" onclick="switchView('consumables')">
+          <span>🧾 Consumibles Diarios (MB1A)</span>
+        </div>
+
+        <div class="nav-section" id="admin-nav-section">Administración</div>
+        <div class="nav-item" id="nav-users-item" data-view="users" onclick="switchView('users')">
+          <span>🔐 Usuarios y Claves (SU01)</span>
+        </div>
+      </div>
+
+      <div class="main-content">
+
+        <!-- 1. DASHBOARD Y ALERTAS -->
+        <div id="view-dashboard" class="view-section active">
+          <div class="page-header">
+            <div class="page-title">
+              <h1>Monitor Predictivo de Horómetros y Logística (IP10)</h1>
+              <span>Aviso automático 1 semana (≤ 7 días) antes de cada servicio por componente y cliente</span>
+            </div>
+            <div class="toolbar">
+              <button class="btn btn-secondary btn-sm" onclick="loadDemoData()">🧪 Cargar Datos de Prueba</button>
+              <button class="btn btn-danger btn-sm" onclick="resetToZero()">🗑️ Dejar en Cero</button>
+              <button class="btn btn-primary" onclick="openEquipModal()">+ Agregar Montacargas / Tractor</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Flota Total Activa</div>
+              <div class="kpi-val" id="kpi-total-fleet">0</div>
+              <div class="kpi-sub" id="kpi-fleet-split">0 Montacargas | 0 Tractores</div>
+            </div>
+            <div class="kpi-card danger">
+              <div class="kpi-label">Servicios Vencidos</div>
+              <div class="kpi-val" style="color:var(--danger)" id="kpi-overdue">0</div>
+              <div class="kpi-sub">Requieren atención inmediata</div>
+            </div>
+            <div class="kpi-card warn">
+              <div class="kpi-label">Próximos (≤ 7 Días)</div>
+              <div class="kpi-val" style="color:#d97706" id="kpi-upcoming">0</div>
+              <div class="kpi-sub">Alerta 1 semana antes</div>
+            </div>
+            <div class="kpi-card ok">
+              <div class="kpi-label">Clientes con Visita Múltiple</div>
+              <div class="kpi-val" style="color:var(--ok)" id="kpi-grouped-sites">0</div>
+              <div class="kpi-sub">2+ equipos en mismo lugar</div>
+            </div>
+          </div>
+
+          <!-- CONSOLIDACIÓN LOGÍSTICA POR CLIENTE -->
+          <div class="card">
+            <div class="card-header">
+              <h3>🚚 Logística Inteligente: Clientes con 2 o más equipos por atender (1 sola vuelta)</h3>
+              <button class="btn btn-success btn-sm" onclick="exportRouteSheet()">📥 Descargar Hoja de Ruta (Excel)</button>
+            </div>
+            <div class="card-body" id="consolidated-routes-container"></div>
+          </div>
+
+          <!-- TABLA DETALLADA DE ALERTAS -->
+          <div class="card">
+            <div class="card-header">
+              <h3>⚠️ Alertas de Mantenimiento por Componente (Motor, Radiador, Hidráulico, etc.)</h3>
+              <div class="toolbar">
+                <select id="filter-alert-status" class="search-input" style="min-width:160px" onchange="renderDashboard()">
+                  <option value="ALL">Todas las alertas (Vencidos + ≤7 días)</option>
+                  <option value="OVERDUE">Solo Vencidos (Rojo)</option>
+                  <option value="UPCOMING">Solo Próximos ≤ 7 días (Amarillo)</option>
+                  <option value="ALL_COMPONENTS">Ver todos los componentes</option>
+                </select>
+                <input type="text" id="search-alerts" class="search-input" placeholder="Buscar equipo, cliente o componente..." oninput="renderDashboard()" />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Estado</th>
+                    <th>Equipo</th>
+                    <th>Cliente / Ubicación en Renta</th>
+                    <th>Componente</th>
+                    <th>Horómetro Actual</th>
+                    <th>Próx. Servicio</th>
+                    <th>Horas Restantes</th>
+                    <th>Días Est.</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="alerts-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. PROGRAMACIÓN SEMANAL Y RUTAS -->
+        <div id="view-schedule" class="view-section">
+          <div class="page-header">
+            <div class="page-title">
+              <h1>Programación Semanal de Mecánicos en Campo (CM25)</h1>
+              <span>Asigna visitas por día y agrupa equipos del mismo cliente para optimizar traslados</span>
+            </div>
+            <div class="toolbar">
+              <button class="btn btn-success" onclick="exportRouteSheet()">📥 Exportar Ruta Semanal (Excel)</button>
+              <button class="btn btn-primary" onclick="openScheduleModal()">+ Programar Servicio</button>
+            </div>
+          </div>
+
+          <div class="week-grid" id="week-board"></div>
+        </div>
+
+        <!-- 3. FLOTA DE EQUIPOS -->
+        <div id="view-fleet" class="view-section">
+          <div class="page-header">
+            <div class="page-title">
+              <h1>Catálogo de Montacargas y Tractores (IE01 / IE02)</h1>
+              <span>Control de horómetros diarios, ubicación del cliente en renta y planes por componente</span>
+            </div>
+            <div class="toolbar">
+              <button class="btn btn-secondary" onclick="downloadFleetTemplate()">📄 Plantilla Excel Equipos</button>
+              <label class="btn btn-secondary" style="margin:0;">
+                📤 Importar Excel/CSV
+                <input type="file" accept=".csv" style="display:none" onchange="importFleetCSV(event)" />
+              </label>
+              <button class="btn btn-success" onclick="exportFleetCSV()">📥 Exportar Flota</button>
+              <button class="btn btn-primary" onclick="openEquipModal()">+ Nuevo Equipo</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Listado General de Equipos</h3>
+              <div class="toolbar">
+                <select id="filter-fleet-type" class="search-input" style="min-width:140px" onchange="renderFleet()">
+                  <option value="ALL">Todos los tipos</option>
+                  <option value="Montacargas">Montacargas</option>
+                  <option value="Tractor">Tractor</option>
+                </select>
+                <input type="text" id="search-fleet" class="search-input" placeholder="Buscar ID, marca o cliente..." oninput="renderFleet()" />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID Equipo</th>
+                    <th>Tipo</th>
+                    <th>Marca / Modelo</th>
+                    <th>Cliente / Ubicación en Renta</th>
+                    <th>Horómetro Actual</th>
+                    <th>Uso/Día</th>
+                    <th>Planes Activos</th>
+                    <th>Actualizar Horas</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="fleet-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. ÓRDENES DE TRABAJO -->
+        <div id="view-orders" class="view-section">
+          <div class="page-header">
+            <div class="page-title">
+              <h1>Órdenes de Mantenimiento Preventivo y Correctivo (IW31 / IW38)</h1>
+              <span>Al cerrar (CTEC) un preventivo se reinicia el horómetro del componente y se descuentan refacciones</span>
+            </div>
+            <div class="toolbar">
+              <button class="btn btn-success" onclick="exportOrdersCSV()">📥 Exportar Órdenes</button>
+              <button class="btn btn-primary" onclick="openOrderModal()">+ Nueva Orden de Trabajo</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Historial y Órdenes Abiertas</h3>
+              <select id="filter-order-status" class="search-input" style="min-width:150px" onchange="renderOrders()">
+                <option value="ALL">Todas las órdenes</option>
+                <option value="ABIERTA">Abiertas / En Proceso</option>
+                <option value="CERRADA">Cerradas (CTEC)</option>
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Orden</th>
+                    <th>Tipo</th>
+                    <th>Equipo</th>
+                    <th>Cliente / Ubicación</th>
+                    <th>Componente / Falla</th>
+                    <th>Mecánico</th>
+                    <th>Horómetro</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="orders-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. INVENTARIO DE REFACCIONES -->
+        <div id="view-inventory" class="view-section">
+          <div class="page-header">
+            <div class="page-title">
+              <h1>Maestro de Materiales y Refacciones (MM60)</h1>
+              <span>Control de existencias, punto de reorden y costos unitarios</span>
+            </div>
+            <div class="toolbar">
+              <button class="btn btn-secondary" onclick="downloadInvTemplate()">📄 Plantilla Excel Refacciones</button>
+              <label class="btn btn-secondary" style="margin:0;">
+                📤 Importar Excel/CSV
+                <input type="file" accept=".csv" style="display:none" onchange="importInvCSV(event)" />
+              </label>
+              <button class="btn btn-success" onclick="exportInvCSV()">📥 Exportar Inventario</button>
+              <button class="btn btn-primary" onclick="openPartModal()">+ Nueva Refacción</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Stock en Almacén</h3>
+              <input type="text" id="search-inv" class="search-input" placeholder="Buscar código o descripción..." oninput="renderInventory()" />
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Código Material</th>
+                    <th>Descripción</th>
+                    <th>Categoría</th>
+                    <th>Stock Actual</th>
+                    <th>Stock Mínimo</th>
+                    <th>Costo Unit.</th>
+                    <th>Estado</th>
+                    <th>Entrada Stock</th>
+                  </tr>
+                </thead>
+                <tbody id="inv-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. CONSUMIBLES DIARIOS -->
+        <div id="view-consumables" class="view-section">
+          <div class="page-header">
+            <div class="page-title">
+              <h1>Salida de Consumibles Diarios (MB1A — Mov. 201)</h1>
+              <span>Registro diario de filtros, aceites y refacciones entregadas por equipo</span>
+            </div>
+            <div class="toolbar">
+              <button class="btn btn-success" onclick="exportConsumablesCSV()">📥 Exportar Consumibles (Excel)</button>
+              <button class="btn btn-primary" onclick="openConsumableModal()">+ Registrar Salida Diaria</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Gasto Consumibles Hoy</div>
+              <div class="kpi-val" id="kpi-cons-today">$0.00</div>
+              <div class="kpi-sub" id="kpi-cons-today-items">0 movimientos hoy</div>
+            </div>
+            <div class="kpi-card warn">
+              <div class="kpi-label">Gasto Acumulado Total</div>
+              <div class="kpi-val" id="kpi-cons-total">$0.00</div>
+              <div class="kpi-sub">Historial registrado</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Bitácora de Consumibles Entregados</h3>
+              <input type="date" id="filter-cons-date" class="search-input" style="min-width:150px" onchange="renderConsumables()" />
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Material</th>
+                    <th>Cantidad</th>
+                    <th>Costo Total</th>
+                    <th>Equipo Destino</th>
+                    <th>Cliente / Ubicación</th>
+                    <th>Recibió / Mecánico</th>
+                  </tr>
+                </thead>
+                <tbody id="cons-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7. USUARIOS Y CONTRASEÑAS -->
+        <div id="view-users" class="view-section">
+          <div class="page-header">
+            <div class="page-title">
+              <h1>Gestión de Usuarios, Roles y Contraseñas (SU01)</h1>
+              <span>Crea accesos para mecánicos o almacenistas y cambia contraseñas en cualquier momento</span>
+            </div>
+            <button class="btn btn-primary" onclick="openUserModal()">+ Nuevo Usuario</button>
+          </div>
+
+          <div class="card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Nombre Completo</th>
+                    <th>Usuario</th>
+                    <th>Rol / Permisos</th>
+                    <th>Contraseña Actual</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="users-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EQUIPO -->
+  <div class="modal-backdrop" id="modal-equip">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-equip-title">Alta / Edición de Equipo (IE01)</h3>
+        <button class="btn btn-sm btn-secondary" onclick="closeModal('modal-equip')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="eq-edit-idx" value="-1" />
+        <div class="grid-3">
+          <div class="form-group">
+            <label>ID / Económico *</label>
+            <input type="text" id="eq-id" placeholder="Ej. MC-01 o TR-200" />
+          </div>
+          <div class="form-group">
+            <label>Tipo de Equipo *</label>
+            <select id="eq-type">
+              <option value="Montacargas">Montacargas</option>
+              <option value="Tractor">Tractor</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Marca / Modelo</label>
+            <input type="text" id="eq-model" placeholder="Ej. Toyota 8FGCU25" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Cliente / Lugar donde está rentado *</label>
+            <input type="text" id="eq-client" placeholder="Ej. Planta Ford / Agrícola San José" />
+          </div>
+          <div class="form-group">
+            <label>Dirección / Zona de Ruta</label>
+            <input type="text" id="eq-address" placeholder="Ej. Parque Industrial Norte" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Horómetro Actual (Hrs) *</label>
+            <input type="number" id="eq-hours" value="0" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Uso Promedio Diario (Hrs/día) *</label>
+            <input type="number" id="eq-daily" value="8" min="1" max="24" />
+          </div>
+        </div>
+
+        <div style="margin-top:10px; border-top:1px solid #e2e8f0; padding-top:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong>Planes de Mantenimiento por Componente (Ej. Motor 400h, Radiador 600h)</strong>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="addPlanRow()">+ Agregar Componente</button>
+          </div>
+          <div style="display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:8px; font-size:11px; font-weight:700; color:#556b82; margin-bottom:4px; padding:0 8px;">
+            <span>Componente</span>
+            <span>Cada (Hrs)</span>
+            <span>Últ. Serv. (Hrs)</span>
+            <span></span>
+          </div>
+          <div id="eq-plans-list"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modal-equip')">Cancelar</button>
+        <button class="btn btn-primary" onclick="saveEquip()">Guardar Equipo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PROGRAMAR SEMANA -->
+  <div class="modal-backdrop" id="modal-schedule">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Programar Visita en Ruta Semanal (CM25)</h3>
+        <button class="btn btn-sm btn-secondary" onclick="closeModal('modal-schedule')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Equipo *</label>
+          <select id="sch-equip" onchange="populateSchComponents()"></select>
+        </div>
+        <div class="form-group">
+          <label>Componente / Servicio *</label>
+          <input type="text" id="sch-comp" placeholder="Ej. Motor (400h) + Radiador (600h)" />
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Día de la Semana *</label>
+            <select id="sch-day">
+              <option value="Lunes">Lunes</option>
+              <option value="Martes">Martes</option>
+              <option value="Miércoles">Miércoles</option>
+              <option value="Jueves">Jueves</option>
+              <option value="Viernes">Viernes</option>
+              <option value="Sábado">Sábado</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Mecánico Asignado *</label>
+            <input type="text" id="sch-tech" placeholder="Nombre del mecánico" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modal-schedule')">Cancelar</button>
+        <button class="btn btn-primary" onclick="saveScheduleItem()">Agregar a Ruta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ORDEN DE TRABAJO -->
+  <div class="modal-backdrop" id="modal-order">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Nueva Orden de Mantenimiento (IW31)</h3>
+        <button class="btn btn-sm btn-secondary" onclick="closeModal('modal-order')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Tipo de Orden *</label>
+            <select id="ord-type">
+              <option value="Preventivo">Preventivo (PM01)</option>
+              <option value="Correctivo">Correctivo / Falla (PM02)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Equipo *</label>
+            <select id="ord-equip" onchange="populateOrderComponents()"></select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Componente (si es preventivo)</label>
+            <select id="ord-comp"></select>
+          </div>
+          <div class="form-group">
+            <label>Mecánico Asignado *</label>
+            <input type="text" id="ord-tech" placeholder="Nombre del mecánico" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Descripción de trabajos / Falla reportada *</label>
+          <input type="text" id="ord-desc" placeholder="Ej. Cambio de aceite y filtros de motor 400 hrs" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modal-order')">Cancelar</button>
+        <button class="btn btn-primary" onclick="saveOrder()">Crear Orden</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL REFACCIÓN -->
+  <div class="modal-backdrop" id="modal-part">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Alta de Refacción / Consumible (MM01)</h3>
+        <button class="btn btn-sm btn-secondary" onclick="closeModal('modal-part')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Código Material *</label>
+            <input type="text" id="part-code" placeholder="Ej. FIL-MOT-01" />
+          </div>
+          <div class="form-group">
+            <label>Categoría</label>
+            <select id="part-cat">
+              <option value="Filtros">Filtros</option>
+              <option value="Aceites y Lubricantes">Aceites y Lubricantes</option>
+              <option value="Sistema Hidráulico">Sistema Hidráulico</option>
+              <option value="Enfriamiento / Radiador">Enfriamiento / Radiador</option>
+              <option value="Eléctrico / Baterías">Eléctrico / Baterías</option>
+              <option value="General">General</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Descripción *</label>
+          <input type="text" id="part-name" placeholder="Ej. Filtro de aceite motor Toyota / Cubeta 19L" />
+        </div>
+        <div class="grid-3">
+          <div class="form-group">
+            <label>Stock Inicial *</label>
+            <input type="number" id="part-stock" value="10" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Stock Mínimo (Reorden) *</label>
+            <input type="number" id="part-min" value="5" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Costo Unitario ($) *</label>
+            <input type="number" id="part-cost" value="150" min="0" step="0.01" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modal-part')">Cancelar</button>
+        <button class="btn btn-primary" onclick="savePart()">Guardar Material</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONSUMIBLE DIARIO -->
+  <div class="modal-backdrop" id="modal-consumable">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Registrar Salida de Consumible Diario (MB1A)</h3>
+        <button class="btn btn-sm btn-secondary" onclick="closeModal('modal-consumable')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Material / Refacción *</label>
+          <select id="cons-part"></select>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Cantidad a Retirar *</label>
+            <input type="number" id="cons-qty" value="1" min="1" />
+          </div>
+          <div class="form-group">
+            <label>Fecha *</label>
+            <input type="date" id="cons-date" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Equipo Destino *</label>
+            <select id="cons-equip"></select>
+          </div>
+          <div class="form-group">
+            <label>Mecánico / Persona que retira *</label>
+            <input type="text" id="cons-tech" placeholder="Nombre del técnico" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modal-consumable')">Cancelar</button>
+        <button class="btn btn-primary" onclick="saveConsumable()">Registrar Salida y Descontar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL USUARIO / CONTRASEÑA -->
+  <div class="modal-backdrop" id="modal-user">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-user-title">Usuario y Contraseña (SU01)</h3>
+        <button class="btn btn-sm btn-secondary" onclick="closeModal('modal-user')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="usr-edit-idx" value="-1" />
+        <div class="form-group">
+          <label>Nombre Completo *</label>
+          <input type="text" id="usr-name" placeholder="Ej. Carlos Méndez" />
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Usuario de Acceso *</label>
+            <input type="text" id="usr-login" placeholder="Ej. cmendez" />
+          </div>
+          <div class="form-group">
+            <label>Rol en el Sistema *</label>
+            <select id="usr-role">
+              <option value="ADMIN">Administrador (Acceso Total)</option>
+              <option value="TECNICO">Mecánico / Técnico (Mantenimiento y Rutas)</option>
+              <option value="ALMACEN">Almacenista (Inventario y Consumibles)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Contraseña *</label>
+          <input type="text" id="usr-pass" placeholder="Escribe la nueva contraseña" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modal-user')">Cancelar</button>
+        <button class="btn btn-primary" onclick="saveUser()">Guardar Usuario</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const STORAGE_KEY = 'sap_pm_mm_flota_v2';
+
+  let state = {
+    users: [
+      { name: 'Administrador General', user: 'admin', pass: 'admin123', role: 'ADMIN' }
+    ],
+    fleet: [],
+    orders: [],
+    inventory: [],
+    consumables: [],
+    schedule: []
+  };
+
+  let currentUser = null;
+
+  function loadState() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        state = Object.assign(state, parsed);
+      } catch (e) { console.error(e); }
+    }
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    refreshAll();
+  }
+
+  // LOGIN & ROLES
+  function doLogin() {
+    loadState();
+    const u = document.getElementById('login-user').value.trim();
+    const p = document.getElementById('login-pass').value.trim();
+    const found = state.users.find(x => x.user.toLowerCase() === u.toLowerCase() && x.pass === p);
+    const err = document.getElementById('login-error');
+    if (!found) {
+      err.style.display = 'block';
+      err.textContent = 'Usuario o contraseña incorrectos.';
+      return;
+    }
+    err.style.display = 'none';
+    currentUser = found;
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app-shell').style.display = 'flex';
+    document.getElementById('current-user-label').textContent = `${found.name} (${found.role})`;
+
+    // Permisos por rol
+    const isAdmin = found.role === 'ADMIN';
+    document.getElementById('admin-nav-section').style.display = isAdmin ? 'block' : 'none';
+    document.getElementById('nav-users-item').style.display = isAdmin ? 'flex' : 'none';
+
+    if (found.role === 'ALMACEN') switchView('inventory');
+    else switchView('dashboard');
+    refreshAll();
+  }
+
+  function logout() {
+    currentUser = null;
+    document.getElementById('app-shell').style.display = 'none';
+    document.getElementById('login-screen').style.display = 'flex';
+  }
+
+  function switchView(viewName) {
+    document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+    const target = document.getElementById('view-' + viewName);
+    if (target) target.classList.add('active');
+    const nav = document.querySelector(`.nav-item[data-view="${viewName}"]`);
+    if (nav) nav.classList.add('active');
+  }
+
+  function handleTCode(e) {
+    if (e.key !== 'Enter') return;
+    const code = e.target.value.trim().toUpperCase();
+    e.target.value = '';
+    const map = {
+      'IP10': 'dashboard', 'CM25': 'schedule', 'IE01': 'fleet', 'IE02': 'fleet',
+      'IW31': 'orders', 'IW38': 'orders', 'MM60': 'inventory', 'MB1A': 'consumables', 'SU01': 'users'
+    };
+    if (map[code]) switchView(map[code]);
+    else alert('Transacciones válidas: IP10, CM25, IE01, IW38, MM60, MB1A, SU01');
+  }
+
+  // CÁLCULO DE ALERTAS POR COMPONENTE
+  function computeAlerts() {
+    const list = [];
+    state.fleet.forEach((eq, eqIdx) => {
+      (eq.plans || []).forEach((pl, plIdx) => {
+        const nextDue = Number(pl.lastHours) + Number(pl.interval);
+        const remHours = nextDue - Number(eq.hours);
+        const daily = Number(eq.dailyHours) || 8;
+        const remDays = Math.ceil(remHours / daily);
+        let status = 'OK';
+        if (remHours <= 0) status = 'OVERDUE';
+        else if (remDays <= 7) status = 'UPCOMING';
+
+        list.push({
+          eqIdx, plIdx,
+          id: eq.id,
+          type: eq.type,
+          model: eq.model,
+          client: eq.client || 'Taller Central',
+          address: eq.address || '',
+          currentHours: Number(eq.hours),
+          component: pl.component,
+          interval: Number(pl.interval),
+          nextDue,
+          remHours,
+          remDays,
+          status
+        });
+      });
+    });
+    return list.sort((a, b) => a.remHours - b.remHours);
+  }
+
+  function refreshAll() {
+    renderDashboard();
+    renderSchedule();
+    renderFleet();
+    renderOrders();
+    renderInventory();
+    renderConsumables();
+    renderUsers();
+  }
+
+  // 1. RENDER DASHBOARD & LOGÍSTICA
+  function renderDashboard() {
+    const alerts = computeAlerts();
+    const overdue = alerts.filter(a => a.status === 'OVERDUE');
+    const upcoming = alerts.filter(a => a.status === 'UPCOMING');
+    const urgent = alerts.filter(a => a.status !== 'OK');
+
+    const forklifts = state.fleet.filter(e => e.type === 'Montacargas').length;
+    const tractors = state.fleet.filter(e => e.type === 'Tractor').length;
+
+    document.getElementById('kpi-total-fleet').textContent = state.fleet.length;
+    document.getElementById('kpi-fleet-split').textContent = `${forklifts} Montacargas | ${tractors} Tractores`;
+    document.getElementById('kpi-overdue').textContent = overdue.length;
+    document.getElementById('kpi-upcoming').textContent = upcoming.length;
+    document.getElementById('nav-alert-count').textContent = urgent.length;
+
+    // Agrupar por cliente para logística (1 sola vuelta si hay 2+ equipos)
+    const byClient = {};
+    urgent.forEach(item => {
+      if (!byClient[item.client]) byClient[item.client] = { client: item.client, address: item.address, items: [], equipSet: new Set() };
+      byClient[item.client].items.push(item);
+      byClient[item.client].equipSet.add(item.id);
+    });
+
+    const multiSites = Object.values(byClient).filter(g => g.equipSet.size >= 2);
+    document.getElementById('kpi-grouped-sites').textContent = multiSites.length;
+    document.getElementById('nav-route-count').textContent = multiSites.length;
+
+    const routeContainer = document.getElementById('consolidated-routes-container');
+    if (multiSites.length === 0) {
+      routeContainer.innerHTML = `<div style="color:#556b82; font-size:12px;">Cuando 2 o más equipos en un mismo cliente estén vencidos o a ≤ 7 días de mantenimiento, aparecerán aquí agrupados para mandar al mecánico en un solo viaje.</div>`;
+    } else {
+      routeContainer.innerHTML = multiSites.map(site => {
+        const equipList = Array.from(site.equipSet).join(', ');
+        const details = site.items.map(i => `<strong>${i.id}</strong> (${i.component}: ${i.remHours <= 0 ? 'VENCIDO' : i.remDays + 'd'})`).join(' • ');
+        return `
+          <div class="route-box">
+            <div>
+              <div style="font-weight:700; font-size:13px; color:#1e3a8a;">📍 ${site.client} ${site.address ? '(' + site.address + ')' : ''} — ${site.equipSet.size} Equipos coinciden</div>
+              <div style="font-size:12px; margin-top:4px;">Equipos: ${equipList}</div>
+              <div style="font-size:11px; color:#334155; margin-top:2px;">Servicios: ${details}</div>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="scheduleClientGroup('${site.client.replace(/'/g, "\'")}')">📅 Programar Todos en 1 Visita</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Tabla de alertas
+    const filterStatus = document.getElementById('filter-alert-status').value;
+    const q = document.getElementById('search-alerts').value.toLowerCase();
+    let filtered = alerts;
+    if (filterStatus === 'ALL') filtered = urgent;
+    else if (filterStatus === 'OVERDUE') filtered = overdue;
+    else if (filterStatus === 'UPCOMING') filtered = upcoming;
+
+    if (q) {
+      filtered = filtered.filter(a =>
+        a.id.toLowerCase().includes(q) || a.client.toLowerCase().includes(q) || a.component.toLowerCase().includes(q)
+      );
+    }
+
+    const tbody = document.getElementById('alerts-tbody');
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="9" class="empty-state">No hay alertas pendientes con este filtro.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(a => {
+      let badge = `<span class="pill pill-ok">En Tiempo</span>`;
+      if (a.status === 'OVERDUE') badge = `<span class="pill pill-danger">VENCIDO</span>`;
+      else if (a.status === 'UPCOMING') badge = `<span class="pill pill-warn">≤ 1 Semana</span>`;
+
+      return `
+        <tr>
+          <td>${badge}</td>
+          <td><strong>${a.id}</strong> <span style="color:#64748b; font-size:11px;">(${a.type})</span></td>
+          <td><strong>${a.client}</strong><br/><span style="font-size:11px; color:#64748b;">${a.address}</span></td>
+          <td><strong>${a.component}</strong> <span style="font-size:11px; color:#64748b;">(c/${a.interval}h)</span></td>
+          <td>${a.currentHours} hrs</td>
+          <td>${a.nextDue} hrs</td>
+          <td style="font-weight:700; color:${a.remHours <= 0 ? 'var(--danger)' : '#1e293b'}">${a.remHours} hrs</td>
+          <td>${a.remDays <= 0 ? 'Hoy' : a.remDays + ' días'}</td>
+          <td>
+            <button class="btn btn-primary btn-sm" onclick="quickCreateOrder('${a.id}', '${a.component.replace(/'/g, "\'")}')">+ Orden</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function scheduleClientGroup(clientName) {
+    const day = prompt(`¿Qué día de la semana deseas mandar al mecánico a "${clientName}"? (Lunes, Martes, Miércoles, Jueves, Viernes, Sábado)`, 'Lunes');
+    if (!day) return;
+    const tech = prompt('Nombre del mecánico asignado a esta ruta:', 'Mecánico Ruta 1');
+    if (!tech) return;
+
+    const alerts = computeAlerts().filter(a => a.client === clientName && a.status !== 'OK');
+    alerts.forEach(a => {
+      state.schedule.push({
+        id: Date.now() + Math.random(),
+        day: day.trim(),
+        equipId: a.id,
+        client: a.client,
+        address: a.address,
+        component: a.component,
+        tech: tech.trim()
+      });
+    });
+    saveState();
+    switchView('schedule');
+  }
+
+  // 2. PROGRAMACIÓN SEMANAL
+  function renderSchedule() {
+    const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    const board = document.getElementById('week-board');
+    board.innerHTML = days.map(day => {
+      const items = state.schedule.filter(s => s.day.toLowerCase() === day.toLowerCase());
+      return `
+        <div class="day-col">
+          <div class="day-header">${day} (${items.length})</div>
+          <div class="day-body">
+            ${items.length === 0 ? '<div style="color:#94a3b8; font-size:11px; text-align:center; margin-top:20px;">Sin visitas</div>' :
+              items.map((item, idx) => `
+                <div class="sched-card">
+                  <div style="font-weight:700; color:var(--sap-blue);">📍 ${item.client}</div>
+                  <div style="font-weight:700; margin-top:2px;">🚜 ${item.equipId}</div>
+                  <div style="color:#334155; margin-top:2px;">🔧 ${item.component}</div>
+                  <div style="color:#64748b; margin-top:4px;">👷 ${item.tech}</div>
+                  <div style="margin-top:6px; display:flex; gap:4px;">
+                    <button class="btn btn-success btn-sm" onclick="quickCreateOrder('${item.equipId}', '${item.component.replace(/'/g, "\'")}')">Orden</button>
+                    <button class="btn btn-secondary btn-sm" onclick="removeSchedule('${item.id}')">✕</button>
+                  </div>
+                </div>
+              `).join('')
+            }
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function openScheduleModal() {
+    if (state.fleet.length === 0) return alert('Primero da de alta al menos un montacargas o tractor.');
+    const sel = document.getElementById('sch-equip');
+    sel.innerHTML = state.fleet.map(e => `<option value="${e.id}">${e.id} — ${e.client || 'Sin cliente'}</option>`).join('');
+    populateSchComponents();
+    document.getElementById('modal-schedule').style.display = 'flex';
+  }
+
+  function populateSchComponents() {
+    const eqId = document.getElementById('sch-equip').value;
+    const eq = state.fleet.find(e => e.id === eqId);
+    if (eq && eq.plans && eq.plans.length > 0) {
+      document.getElementById('sch-comp').value = eq.plans.map(p => `${p.component} (${p.interval}h)`).join(', ');
+    }
+  }
+
+  function saveScheduleItem() {
+    const equipId = document.getElementById('sch-equip').value;
+    const eq = state.fleet.find(e => e.id === equipId);
+    const component = document.getElementById('sch-comp').value.trim();
+    const day = document.getElementById('sch-day').value;
+    const tech = document.getElementById('sch-tech').value.trim();
+    if (!equipId || !component || !tech) return alert('Completa todos los campos.');
+
+    state.schedule.push({
+      id: Date.now() + Math.random(),
+      day, equipId,
+      client: eq ? eq.client : '',
+      address: eq ? eq.address : '',
+      component, tech
+    });
+    closeModal('modal-schedule');
+    saveState();
+  }
+
+  function removeSchedule(id) {
+    state.schedule = state.schedule.filter(s => String(s.id) !== String(id));
+    saveState();
+  }
+
+  // 3. FLOTA DE EQUIPOS
+  function renderFleet() {
+    const typeFilter = document.getElementById('filter-fleet-type').value;
+    const q = document.getElementById('search-fleet').value.toLowerCase();
+    let list = state.fleet;
+    if (typeFilter !== 'ALL') list = list.filter(e => e.type === typeFilter);
+    if (q) list = list.filter(e => e.id.toLowerCase().includes(q) || (e.model || '').toLowerCase().includes(q) || (e.client || '').toLowerCase().includes(q));
+
+    const tbody = document.getElementById('fleet-tbody');
+    if (list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="9" class="empty-state"><h4>Aún no tienes equipos registrados</h4>Haz clic en <strong>"+ Nuevo Equipo"</strong> o importa tu lista desde Excel.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = list.map(eq => {
+      const realIdx = state.fleet.findIndex(x => x.id === eq.id);
+      const plansText = (eq.plans || []).map(p => `${p.component} (${p.interval}h)`).join(', ') || 'Sin planes';
+      return `
+        <tr>
+          <td><strong>${eq.id}</strong></td>
+          <td><span class="pill pill-info">${eq.type}</span></td>
+          <td>${eq.model || '-'}</td>
+          <td><strong>${eq.client || 'Taller'}</strong><br/><span style="font-size:11px; color:#64748b;">${eq.address || ''}</span></td>
+          <td><strong>${eq.hours} hrs</strong></td>
+          <td>${eq.dailyHours} h/día</td>
+          <td style="font-size:11px; max-width:200px;">${plansText}</td>
+          <td>
+            <div style="display:flex; gap:4px;">
+              <input type="number" id="upd-hr-${realIdx}" value="${eq.hours}" style="width:75px; padding:4px; border:1px solid #cbd5e1; border-radius:4px;" />
+              <button class="btn btn-success btn-sm" onclick="updateHours(${realIdx})">✓</button>
+            </div>
+          </td>
+          <td>
+            <button class="btn btn-secondary btn-sm" onclick="openEquipModal(${realIdx})">✏️</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteEquip(${realIdx})">🗑️</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function updateHours(idx) {
+    const val = Number(document.getElementById('upd-hr-' + idx).value);
+    if (isNaN(val) || val < 0) return alert('Horómetro inválido');
+    state.fleet[idx].hours = val;
+    saveState();
+  }
+
+  function openEquipModal(idx = -1) {
+    document.getElementById('eq-edit-idx').value = idx;
+    const plansContainer = document.getElementById('eq-plans-list');
+    plansContainer.innerHTML = '';
+
+    if (idx >= 0) {
+      const eq = state.fleet[idx];
+      document.getElementById('modal-equip-title').textContent = `Editar Equipo: ${eq.id}`;
+      document.getElementById('eq-id').value = eq.id;
+      document.getElementById('eq-type').value = eq.type;
+      document.getElementById('eq-model').value = eq.model || '';
+      document.getElementById('eq-client').value = eq.client || '';
+      document.getElementById('eq-address').value = eq.address || '';
+      document.getElementById('eq-hours').value = eq.hours;
+      document.getElementById('eq-daily').value = eq.dailyHours || 8;
+      (eq.plans || []).forEach(p => addPlanRow(p.component, p.interval, p.lastHours));
+    } else {
+      document.getElementById('modal-equip-title').textContent = 'Agregar Nuevo Montacargas / Tractor';
+      document.getElementById('eq-id').value = '';
+      document.getElementById('eq-type').value = 'Montacargas';
+      document.getElementById('eq-model').value = '';
+      document.getElementById('eq-client').value = '';
+      document.getElementById('eq-address').value = '';
+      document.getElementById('eq-hours').value = 0;
+      document.getElementById('eq-daily').value = 8;
+      addPlanRow('Motor', 400, 0);
+      addPlanRow('Radiador', 600, 0);
+    }
+    document.getElementById('modal-equip').style.display = 'flex';
+  }
+
+  function addPlanRow(comp = '', interval = 250, lastHours = 0) {
+    const div = document.createElement('div');
+    div.className = 'plan-row';
+    div.innerHTML = `
+      <input type="text" class="pl-comp" placeholder="Ej. Motor, Radiador, Hidráulico" value="${comp}" style="padding:6px; border:1px solid #cbd5e1; border-radius:4px;" />
+      <input type="number" class="pl-int" placeholder="Hrs" value="${interval}" min="1" style="padding:6px; border:1px solid #cbd5e1; border-radius:4px;" />
+      <input type="number" class="pl-last" placeholder="Últ. Hrs" value="${lastHours}" min="0" style="padding:6px; border:1px solid #cbd5e1; border-radius:4px;" />
+      <button type="button" class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">✕</button>
+    `;
+    document.getElementById('eq-plans-list').appendChild(div);
+  }
+
+  function saveEquip() {
+    const idx = Number(document.getElementById('eq-edit-idx').value);
+    const id = document.getElementById('eq-id').value.trim();
+    const type = document.getElementById('eq-type').value;
+    const model = document.getElementById('eq-model').value.trim();
+    const client = document.getElementById('eq-client').value.trim();
+    const address = document.getElementById('eq-address').value.trim();
+    const hours = Number(document.getElementById('eq-hours').value);
+    const dailyHours = Number(document.getElementById('eq-daily').value) || 8;
+
+    if (!id || !client) return alert('El ID del equipo y el Cliente/Ubicación son obligatorios.');
+
+    const plans = [];
+    document.querySelectorAll('#eq-plans-list .plan-row').forEach(row => {
+      const c = row.querySelector('.pl-comp').value.trim();
+      const i = Number(row.querySelector('.pl-int').value);
+      const l = Number(row.querySelector('.pl-last').value) || 0;
+      if (c && i > 0) plans.push({ component: c, interval: i, lastHours: l });
+    });
+
+    const record = { id, type, model, client, address, hours, dailyHours, plans };
+    if (idx >= 0) state.fleet[idx] = record;
+    else {
+      if (state.fleet.some(e => e.id.toLowerCase() === id.toLowerCase())) return alert('Ya existe un equipo con ese ID.');
+      state.fleet.push(record);
+    }
+    closeModal('modal-equip');
+    saveState();
+  }
+
+  function deleteEquip(idx) {
+    if (!confirm(`¿Eliminar el equipo ${state.fleet[idx].id}?`)) return;
+    state.fleet.splice(idx, 1);
+    saveState();
+  }
+
+  // 4. ÓRDENES DE TRABAJO
+  function renderOrders() {
+    const st = document.getElementById('filter-order-status').value;
+    let list = state.orders;
+    if (st !== 'ALL') list = list.filter(o => o.status === st);
+
+    const tbody = document.getElementById('orders-tbody');
+    if (list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="9" class="empty-state">No hay órdenes de trabajo registradas.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = list.map((o, idx) => `
+      <tr>
+        <td><strong>${o.orderId}</strong></td>
+        <td><span class="pill ${o.type === 'Preventivo' ? 'pill-info' : 'pill-warn'}">${o.type}</span></td>
+        <td><strong>${o.equipId}</strong></td>
+        <td>${o.client}</td>
+        <td><strong>${o.component || 'General'}</strong><br/><span style="font-size:11px; color:#64748b;">${o.desc}</span></td>
+        <td>${o.tech}</td>
+        <td>${o.hours} hrs</td>
+        <td><span class="pill ${o.status === 'CERRADA' ? 'pill-ok' : 'pill-danger'}">${o.status}</span></td>
+        <td>
+          ${o.status === 'ABIERTA' ? `<button class="btn btn-success btn-sm" onclick="closeWorkOrder('${o.orderId}')">✓ Cerrar (CTEC)</button>` : 'Completada'}
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function quickCreateOrder(equipId, component) {
+    openOrderModal(equipId, component);
+  }
+
+  function openOrderModal(preEquip = '', preComp = '') {
+    if (state.fleet.length === 0) return alert('Primero registra al menos un equipo.');
+    const sel = document.getElementById('ord-equip');
+    sel.innerHTML = state.fleet.map(e => `<option value="${e.id}">${e.id} — ${e.client}</option>`).join('');
+    if (preEquip) sel.value = preEquip;
+    populateOrderComponents(preComp);
+    document.getElementById('ord-desc').value = preComp ? `Mantenimiento preventivo de ${preComp}` : '';
+    document.getElementById('modal-order').style.display = 'flex';
+  }
+
+  function populateOrderComponents(preComp = '') {
+    const eqId = document.getElementById('ord-equip').value;
+    const eq = state.fleet.find(e => e.id === eqId);
+    const compSel = document.getElementById('ord-comp');
+    let opts = `<option value="">-- General / Falla Correctiva --</option>`;
+    if (eq && eq.plans) {
+      opts += eq.plans.map(p => `<option value="${p.component}">${p.component} (cada ${p.interval}h)</option>`).join('');
+    }
+    compSel.innerHTML = opts;
+    if (preComp) compSel.value = preComp;
+  }
+
+  function saveOrder() {
+    const type = document.getElementById('ord-type').value;
+    const equipId = document.getElementById('ord-equip').value;
+    const component = document.getElementById('ord-comp').value;
+    const tech = document.getElementById('ord-tech').value.trim();
+    const desc = document.getElementById('ord-desc').value.trim();
+    if (!equipId || !tech || !desc) return alert('Completa equipo, mecánico y descripción.');
+
+    const eq = state.fleet.find(e => e.id === equipId);
+    state.orders.unshift({
+      orderId: 'OT-' + String(state.orders.length + 1).padStart(4, '0'),
+      type, equipId,
+      client: eq ? eq.client : '',
+      component, tech, desc,
+      hours: eq ? eq.hours : 0,
+      status: 'ABIERTA',
+      date: new Date().toISOString().slice(0, 10)
+    });
+    closeModal('modal-order');
+    saveState();
+  }
+
+  function closeWorkOrder(orderId) {
+    const ord = state.orders.find(o => o.orderId === orderId);
+    if (!ord) return;
+    const eq = state.fleet.find(e => e.id === ord.equipId);
+    const closeHours = prompt(`Confirma el horómetro actual de ${ord.equipId} al terminar el servicio:`, eq ? eq.hours : ord.hours);
+    if (closeHours === null) return;
+
+    const hrNum = Number(closeHours);
+    if (eq) {
+      if (hrNum > eq.hours) eq.hours = hrNum;
+      if (ord.type === 'Preventivo' && ord.component) {
+        const plan = (eq.plans || []).find(p => p.component === ord.component);
+        if (plan) plan.lastHours = hrNum;
+      }
+    }
+    ord.hours = hrNum;
+    ord.status = 'CERRADA';
+    saveState();
+    alert(`Orden ${orderId} cerrada (CTEC). El contador del componente ha sido reiniciado.`);
+  }
+
+  // 5. INVENTARIO DE REFACCIONES
+  function renderInventory() {
+    const q = document.getElementById('search-inv').value.toLowerCase();
+    let list = state.inventory;
+    if (q) list = list.filter(p => p.code.toLowerCase().includes(q) || p.name.toLowerCase().includes(q));
+
+    const lowCount = state.inventory.filter(p => Number(p.stock) <= Number(p.min)).length;
+    document.getElementById('nav-stock-count').textContent = lowCount;
+
+    const tbody = document.getElementById('inv-tbody');
+    if (list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No hay refacciones en inventario. Haz clic en <strong>"+ Nueva Refacción"</strong>.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = list.map((p, idx) => {
+      const low = Number(p.stock) <= Number(p.min);
+      return `
+        <tr>
+          <td><strong>${p.code}</strong></td>
+          <td>${p.name}</td>
+          <td>${p.cat}</td>
+          <td><strong>${p.stock}</strong></td>
+          <td>${p.min}</td>
+          <td>$${Number(p.cost).toFixed(2)}</td>
+          <td><span class="pill ${low ? 'pill-danger' : 'pill-ok'}">${low ? 'Stock Bajo' : 'Disponible'}</span></td>
+          <td>
+            <button class="btn btn-secondary btn-sm" onclick="addStock(${idx})">+ Entrada</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function openPartModal() {
+    document.getElementById('part-code').value = '';
+    document.getElementById('part-name').value = '';
+    document.getElementById('part-stock').value = 10;
+    document.getElementById('part-min').value = 3;
+    document.getElementById('part-cost').value = 150;
+    document.getElementById('modal-part').style.display = 'flex';
+  }
+
+  function savePart() {
+    const code = document.getElementById('part-code').value.trim();
+    const cat = document.getElementById('part-cat').value;
+    const name = document.getElementById('part-name').value.trim();
+    const stock = Number(document.getElementById('part-stock').value);
+    const min = Number(document.getElementById('part-min').value);
+    const cost = Number(document.getElementById('part-cost').value);
+    if (!code || !name) return alert('Código y descripción son obligatorios.');
+    state.inventory.push({ code, cat, name, stock, min, cost });
+    closeModal('modal-part');
+    saveState();
+  }
+
+  function addStock(idx) {
+    const qty = Number(prompt(`¿Cuántas piezas ingresan al almacén de "${state.inventory[idx].name}"?`, '5'));
+    if (qty > 0) {
+      state.inventory[idx].stock = Number(state.inventory[idx].stock) + qty;
+      saveState();
+    }
+  }
+
+  // 6. CONSUMIBLES DIARIOS
+  function renderConsumables() {
+    const today = new Date().toISOString().slice(0, 10);
+    const dateFilter = document.getElementById('filter-cons-date').value;
+    let list = state.consumables;
+    if (dateFilter) list = list.filter(c => c.date === dateFilter);
+
+    const todayItems = state.consumables.filter(c => c.date === today);
+    const todaySum = todayItems.reduce((acc, x) => acc + Number(x.totalCost), 0);
+    const totalSum = state.consumables.reduce((acc, x) => acc + Number(x.totalCost), 0);
+
+    document.getElementById('kpi-cons-today').textContent = '$' + todaySum.toFixed(2);
+    document.getElementById('kpi-cons-today-items').textContent = `${todayItems.length} salidas hoy`;
+    document.getElementById('kpi-cons-total').textContent = '$' + totalSum.toFixed(2);
+
+    const tbody = document.getElementById('cons-tbody');
+    if (list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No hay salidas de consumibles registradas.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = list.map(c => `
+      <tr>
+        <td>${c.date}</td>
+        <td><strong>${c.partCode}</strong> — ${c.partName}</td>
+        <td>${c.qty}</td>
+        <td><strong>$${Number(c.totalCost).toFixed(2)}</strong></td>
+        <td><strong>${c.equipId}</strong></td>
+        <td>${c.client}</td>
+        <td>${c.tech}</td>
+      </tr>
+    `).join('');
+  }
+
+  function openConsumableModal() {
+    if (state.inventory.length === 0) return alert('Primero da de alta refacciones/consumibles en el Inventario.');
+    document.getElementById('cons-part').innerHTML = state.inventory.map((p, i) => `<option value="${i}">${p.code} — ${p.name} (Disp: ${p.stock})</option>`).join('');
+    document.getElementById('cons-equip').innerHTML = `<option value="TALLER">Uso General Taller</option>` + state.fleet.map(e => `<option value="${e.id}">${e.id} — ${e.client}</option>`).join('');
+    document.getElementById('cons-date').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('modal-consumable').style.display = 'flex';
+  }
+
+  function saveConsumable() {
+    const pIdx = Number(document.getElementById('cons-part').value);
+    const qty = Number(document.getElementById('cons-qty').value);
+    const date = document.getElementById('cons-date').value;
+    const equipId = document.getElementById('cons-equip').value;
+    const tech = document.getElementById('cons-tech').value.trim();
+
+    const part = state.inventory[pIdx];
+    if (!part || qty <= 0 || !tech) return alert('Verifica la cantidad y el nombre del técnico.');
+    if (part.stock < qty) return alert(`Stock insuficiente. Solo hay ${part.stock} disponibles.`);
+
+    part.stock -= qty;
+    const eq = state.fleet.find(e => e.id === equipId);
+    state.consumables.unshift({
+      date,
+      partCode: part.code,
+      partName: part.name,
+      qty,
+      totalCost: qty * Number(part.cost),
+      equipId,
+      client: eq ? eq.client : 'Taller Central',
+      tech
+    });
+    closeModal('modal-consumable');
+    saveState();
+  }
+
+  // 7. USUARIOS Y CONTRASEÑAS
+  function renderUsers() {
+    const tbody = document.getElementById('users-tbody');
+    tbody.innerHTML = state.users.map((u, idx) => `
+      <tr>
+        <td><strong>${u.name}</strong></td>
+        <td><code>${u.user}</code></td>
+        <td><span class="pill pill-info">${u.role}</span></td>
+        <td><code>${u.pass}</code></td>
+        <td>
+          <button class="btn btn-warn btn-sm" onclick="openUserModal(${idx})">🔑 Cambiar Clave / Editar</button>
+          ${idx > 0 ? `<button class="btn btn-danger btn-sm" onclick="deleteUser(${idx})">🗑️</button>` : ''}
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function openUserModal(idx = -1) {
+    document.getElementById('usr-edit-idx').value = idx;
+    if (idx >= 0) {
+      const u = state.users[idx];
+      document.getElementById('modal-user-title').textContent = 'Editar Usuario / Cambiar Contraseña';
+      document.getElementById('usr-name').value = u.name;
+      document.getElementById('usr-login').value = u.user;
+      document.getElementById('usr-role').value = u.role;
+      document.getElementById('usr-pass').value = u.pass;
+    } else {
+      document.getElementById('modal-user-title').textContent = 'Crear Nuevo Usuario';
+      document.getElementById('usr-name').value = '';
+      document.getElementById('usr-login').value = '';
+      document.getElementById('usr-role').value = 'TECNICO';
+      document.getElementById('usr-pass').value = '';
+    }
+    document.getElementById('modal-user').style.display = 'flex';
+  }
+
+  function saveUser() {
+    const idx = Number(document.getElementById('usr-edit-idx').value);
+    const name = document.getElementById('usr-name').value.trim();
+    const user = document.getElementById('usr-login').value.trim();
+    const role = document.getElementById('usr-role').value;
+    const pass = document.getElementById('usr-pass').value.trim();
+    if (!name || !user || !pass) return alert('Todos los campos son obligatorios.');
+
+    if (idx >= 0) state.users[idx] = { name, user, role, pass };
+    else state.users.push({ name, user, role, pass });
+
+    closeModal('modal-user');
+    saveState();
+  }
+
+  function deleteUser(idx) {
+    if (!confirm(`¿Eliminar usuario ${state.users[idx].user}?`)) return;
+    state.users.splice(idx, 1);
+    saveState();
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).style.display = 'none';
+  }
+
+  // EXPORTACIONES EXCEL (CSV) E IMPORTACIÓN
+  function downloadCSV(filename, rows) {
+    const csv = '﻿' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('
+');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+  }
+
+  function exportRouteSheet() {
+    const rows = [['Día', 'Cliente / Lugar en Renta', 'Dirección', 'Equipo', 'Componente / Servicio', 'Mecánico Asignado']];
+    state.schedule.forEach(s => rows.push([s.day, s.client, s.address, s.equipId, s.component, s.tech]));
+    downloadCSV('Hoja_Ruta_Mecanicos.csv', rows);
+  }
+
+  function exportFleetCSV() {
+    const rows = [['ID_Equipo', 'Tipo', 'Marca_Modelo', 'Cliente_Renta', 'Direccion', 'Horometro_Actual', 'Horas_Dia', 'Planes']];
+    state.fleet.forEach(e => {
+      const pStr = (e.plans || []).map(p => `${p.component}:${p.interval}:${p.lastHours}`).join('|');
+      rows.push([e.id, e.type, e.model, e.client, e.address, e.hours, e.dailyHours, pStr]);
+    });
+    downloadCSV('Flota_Montacargas_Tractores.csv', rows);
+  }
+
+  function downloadFleetTemplate() {
+    const rows = [
+      ['ID_Equipo', 'Tipo', 'Marca_Modelo', 'Cliente_Renta', 'Direccion', 'Horometro_Actual', 'Horas_Dia', 'Planes'],
+      ['MC-01', 'Montacargas', 'Toyota 8FGCU25', 'Planta Industrial Norte', 'Parque Norte Nave 2', '380', '8', 'Motor:400:0|Radiador:600:0'],
+      ['TR-200', 'Tractor', 'John Deere 5075E', 'Agricola El Valle', 'Km 14 Carretera Sur', '365', '10', 'Motor:400:0|Radiador:600:0']
+    ];
+    downloadCSV('Plantilla_Carga_Flota.csv', rows);
+  }
+
+  function importFleetCSV(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const lines = e.target.result.split(/?
+/).filter(l => l.trim());
+      let added = 0;
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
+        if (!cols[0]) continue;
+        const plans = (cols[7] || 'Motor:400:0|Radiador:600:0').split('|').map(p => {
+          const [component, interval, lastHours] = p.split(':');
+          return { component: component || 'Motor', interval: Number(interval) || 400, lastHours: Number(lastHours) || 0 };
+        });
+        state.fleet.push({
+          id: cols[0], type: cols[1] || 'Montacargas', model: cols[2] || '',
+          client: cols[3] || 'Sin Cliente', address: cols[4] || '',
+          hours: Number(cols[5]) || 0, dailyHours: Number(cols[6]) || 8, plans
+        });
+        added++;
+      }
+      saveState();
+      alert(`Se importaron ${added} equipos correctamente.`);
+    };
+    reader.readAsText(file);
+  }
+
+  function exportOrdersCSV() {
+    const rows = [['Orden', 'Tipo', 'Equipo', 'Cliente', 'Componente', 'Descripcion', 'Mecanico', 'Horometro', 'Estado', 'Fecha']];
+    state.orders.forEach(o => rows.push([o.orderId, o.type, o.equipId, o.client, o.component, o.desc, o.tech, o.hours, o.status, o.date]));
+    downloadCSV('Ordenes_Mantenimiento.csv', rows);
+  }
+
+  function exportInvCSV() {
+    const rows = [['Codigo', 'Categoria', 'Descripcion', 'Stock_Actual', 'Stock_Minimo', 'Costo_Unitario']];
+    state.inventory.forEach(p => rows.push([p.code, p.cat, p.name, p.stock, p.min, p.cost]));
+    downloadCSV('Inventario_Refacciones.csv', rows);
+  }
+
+  function downloadInvTemplate() {
+    const rows = [
+      ['Codigo', 'Categoria', 'Descripcion', 'Stock_Actual', 'Stock_Minimo', 'Costo_Unitario'],
+      ['FIL-MOT-01', 'Filtros', 'Filtro de Aceite Motor', '25', '5', '185.00'],
+      ['ACE-15W40', 'Aceites y Lubricantes', 'Aceite Motor 15W40 (Litro)', '80', '20', '95.00']
+    ];
+    downloadCSV('Plantilla_Inventario.csv', rows);
+  }
+
+  function importInvCSV(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const lines = e.target.result.split(/?
+/).filter(l => l.trim());
+      let added = 0;
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
+        if (!cols[0] || !cols[2]) continue;
+        state.inventory.push({
+          code: cols[0], cat: cols[1] || 'General', name: cols[2],
+          stock: Number(cols[3]) || 0, min: Number(cols[4]) || 2, cost: Number(cols[5]) || 0
+        });
+        added++;
+      }
+      saveState();
+      alert(`Se importaron ${added} refacciones al inventario.`);
+    };
+    reader.readAsText(file);
+  }
+
+  function exportConsumablesCSV() {
+    const rows = [['Fecha', 'Codigo', 'Material', 'Cantidad', 'Costo_Total', 'Equipo', 'Cliente', 'Mecanico']];
+    state.consumables.forEach(c => rows.push([c.date, c.partCode, c.partName, c.qty, c.totalCost, c.equipId, c.client, c.tech]));
+    downloadCSV('Consumibles_Diarios.csv', rows);
+  }
+
+  function exportFullBackup() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'Respaldo_Sistema_Mantenimiento.json';
+    a.click();
+  }
+
+  // DATOS DE PRUEBA OPCIONALES Y RESET A CERO
+  function loadDemoData() {
+    state.fleet = [
+      {
+        id: 'TR-200', type: 'Tractor', model: 'John Deere 5075E', client: 'Agrícola San José', address: 'Valle Sur Km 12',
+        hours: 368, dailyHours: 8,
+        plans: [{ component: 'Motor', interval: 400, lastHours: 0 }, { component: 'Radiador', interval: 600, lastHours: 0 }]
+      },
+      {
+        id: 'MC-104', type: 'Montacargas', model: 'Toyota 8FGU25', client: 'Agrícola San José', address: 'Valle Sur Km 12',
+        hours: 580, dailyHours: 8,
+        plans: [{ component: 'Radiador', interval: 600, lastHours: 0 }, { component: 'Motor', interval: 400, lastHours: 400 }]
+      },
+      {
+        id: 'MC-215', type: 'Montacargas', model: 'Hyster H50FT', client: 'Almacenes del Norte', address: 'Parque Industrial',
+        hours: 412, dailyHours: 10,
+        plans: [{ component: 'Motor', interval: 400, lastHours: 0 }, { component: 'Sistema Hidráulico', interval: 1000, lastHours: 0 }]
+      }
+    ];
+    state.inventory = [
+      { code: 'FIL-MOT-400', cat: 'Filtros', name: 'Filtro de Aceite Motor', stock: 18, min: 5, cost: 210 },
+      { code: 'REF-RAD-600', cat: 'Enfriamiento / Radiador', name: 'Anticongelante Concentrado 4L', stock: 4, min: 6, cost: 340 }
+    ];
+    saveState();
+  }
+
+  function resetToZero() {
+    if (!confirm('¿Seguro que deseas borrar los datos de prueba y dejar el sistema en cero?')) return;
+    state.fleet = [];
+    state.orders = [];
+    state.inventory = [];
+    state.consumables = [];
+    state.schedule = [];
+    saveState();
+  }
+</script>
+</body>
+</html>
